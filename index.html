@@ -281,7 +281,7 @@ const PRODUCTS = [
    shots:[{src:"tracker-dashboard.png",cap:"Dashboard: totals, profit, and charts at a glance"},{src:"tracker-sales-register.png",cap:"Sales Register: record every sale in one place"},{src:"tracker-expenses-register.png",cap:"Expenses Register: track where your money goes"},{src:"tracker-cash-flow.png",cap:"Cash Flow: monthly cash in, cash out, and running balance"},{src:"tracker-settings.png",cap:"Categories & Settings: customize it for your business"}],
    d:"A simple business monitoring tool that helps small business owners record sales, track expenses, monitor cash flow, and understand their business performance.",
    inc:["Dashboard: sales, expenses, profit, and business overview","Sales Register: daily sales transactions","Expenses Register: operating expenses and purchases","Cash Flow: cash in, cash out, and running balance","Categories & Settings: customizable categories and business details","Dashboard KPIs: total sales, total expenses, net profit, and monthly performance","Charts and summaries: monthly sales and expense trends, profit margin, sales by category, expense breakdown, monthly comparison, and cash flow summary"],
-   req:["Google Sheets (a free Google account is enough)","Delivered as a 'Make a copy' link"]}
+   req:["Google Sheets version (a free Google account is enough)","Microsoft Excel version","Both versions are included in one purchase","The Google Sheets version comes as a 'Make a copy' link, and the Excel version as a download"]}
 ];
 // ---------------------
 const $=id=>document.getElementById(id);
@@ -350,17 +350,15 @@ $("pmtabs").innerHTML="";
 const manyPay=Object.keys(PAYMENT).length>1;$("pmtabs").hidden=!manyPay;$("pmtabs").previousElementSibling.hidden=!manyPay;
 Object.keys(PAYMENT).forEach(k=>{const b=document.createElement("button");b.type="button";b.textContent=k;b.onclick=()=>showPay(k);$("pmtabs").appendChild(b)});
 async function send(data){
-  if(SCRIPT_URL){
-    const opt={method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)};
-    try{
-      const r=await fetch(SCRIPT_URL,opt);const j=await r.json();
-      if(j&&j.ok)return true;
-    }catch(err){
-      if(err instanceof TypeError){try{await fetch(SCRIPT_URL,{...opt,mode:"no-cors"});return true}catch(_){}}
-    }
+  if(!SCRIPT_URL){console.warn("SCRIPT_URL is empty: paste your Apps Script web app URL at the top of the script.");return false}
+  const opt={method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)};
+  try{
+    const r=await fetch(SCRIPT_URL,opt);const j=await r.json();
+    return !!(j&&j.ok);
+  }catch(err){
+    if(err instanceof TypeError){try{await fetch(SCRIPT_URL,{...opt,mode:"no-cors"});return true}catch(_){}}
+    return false;
   }
-  location.href=`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("New order "+data.ref+": "+data.product)}&body=${encodeURIComponent(Object.entries(data).map(([k,v])=>k+": "+v).join("\n"))}`;
-  return false;
 }
 $("v2").addEventListener("submit",e=>{
   e.preventDefault();
@@ -370,11 +368,12 @@ $("v2").addEventListener("submit",e=>{
   showPay(method);show("v3");
 });
 $("v3").addEventListener("submit",async e=>{
-  e.preventDefault();$("m3").textContent="Submitting...";
+  e.preventDefault();
+  const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true;$("m3").textContent="Submitting your order...";
   const ok=await send({action:"order",ref,date:new Date().toISOString(),product:cur.t,price:cur.p,name:$("n").value,email:$("e").value,mobile:$("m").value,payment:method,paymentRef:$("pr2").value,status:"Pending Verification"});
-  $("m3").textContent="";$("ref2").textContent=ref;$("em").textContent=$("e").value;
-  if(ok)show("v4"); else $("m3").textContent="Your email app will open so you can send your order. Your order is complete once we receive that email.";
-  ref="";
+  btn.disabled=false;
+  if(ok){$("m3").textContent="";$("ref2").textContent=ref;$("em").textContent=$("e").value;show("v4");ref="";$("pr2").value=""}
+  else $("m3").textContent="Sorry, we couldn't submit your order right now. Please try again in a moment, or contact us at "+PHONE+" and mention your order reference "+ref+".";
 });
 </script>
 </body>
