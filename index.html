@@ -349,14 +349,32 @@ function showPay(m){
 $("pmtabs").innerHTML="";
 const manyPay=Object.keys(PAYMENT).length>1;$("pmtabs").hidden=!manyPay;$("pmtabs").previousElementSibling.hidden=!manyPay;
 Object.keys(PAYMENT).forEach(k=>{const b=document.createElement("button");b.type="button";b.textContent=k;b.onclick=()=>showPay(k);$("pmtabs").appendChild(b)});
+function jsonp(url,ms){
+  return new Promise((res,rej)=>{
+    const cb="cb"+Math.random().toString(36).slice(2),sc=document.createElement("script");
+    const done=()=>{clearTimeout(t);delete window[cb];sc.remove()};
+    const t=setTimeout(()=>{done();rej(new Error("timeout"))},ms||8000);
+    window[cb]=d=>{done();res(d)};
+    sc.onerror=()=>{done();rej(new Error("load"))};
+    sc.src=url+(url.includes("?")?"&":"?")+"callback="+cb;document.head.appendChild(sc);
+  });
+}
 async function send(data){
   if(!SCRIPT_URL){console.warn("SCRIPT_URL is empty: paste your Apps Script web app URL at the top of the script.");return false}
+  const opt={method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)};
   try{
-    const r=await fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)});
-    const j=await r.json();
+    const r=await fetch(SCRIPT_URL,opt);const j=await r.json();
     return !!(j&&j.ok);
   }catch(err){
-    console.warn("Order could not be sent:",err);
+    // The browser may block reading the reply. Send once more (safe: repeats are ignored), then ask the script whether the order was saved.
+    try{
+      await fetch(SCRIPT_URL,{...opt,mode:"no-cors"});
+      for(let i=0;i<5;i++){
+        await new Promise(r=>setTimeout(r,1500));
+        try{const d=await jsonp(SCRIPT_URL+"?action=status&ref="+encodeURIComponent(data.ref));if(d&&d.found)return true}catch(_){}
+      }
+    }catch(_){}
+    console.warn("Order could not be confirmed:",err);
     return false;
   }
 }
