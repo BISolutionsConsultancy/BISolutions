@@ -351,12 +351,12 @@ const manyPay=Object.keys(PAYMENT).length>1;$("pmtabs").hidden=!manyPay;$("pmtab
 Object.keys(PAYMENT).forEach(k=>{const b=document.createElement("button");b.type="button";b.textContent=k;b.onclick=()=>showPay(k);$("pmtabs").appendChild(b)});
 async function send(data){
   if(!SCRIPT_URL){console.warn("SCRIPT_URL is empty: paste your Apps Script web app URL at the top of the script.");return false}
-  const opt={method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)};
   try{
-    const r=await fetch(SCRIPT_URL,opt);const j=await r.json();
+    const r=await fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)});
+    const j=await r.json();
     return !!(j&&j.ok);
   }catch(err){
-    if(err instanceof TypeError){try{await fetch(SCRIPT_URL,{...opt,mode:"no-cors"});return true}catch(_){}}
+    console.warn("Order could not be sent:",err);
     return false;
   }
 }
